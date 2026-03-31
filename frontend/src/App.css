@@ -50,6 +50,12 @@ body {
   color: #94a3b8;
   text-transform: uppercase;
   letter-spacing: 0.8px;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.sidebar-title:hover {
+  color: #e2e8f0;
 }
 
 .sidebar-add {
@@ -271,6 +277,88 @@ body {
   font-weight: 600;
 }
 
+/* ── Blink animation ── */
+@keyframes rowBlink {
+  0%   { background: #fef08a; }
+  50%  { background: #fde047; }
+  100% { background: transparent; }
+}
+
+.row-blink {
+  animation: rowBlink 1.5s ease-out forwards;
+}
+
+/* ── Employee list expandable rows ── */
+.employee-row:hover {
+  background: #f0f9ff !important;
+}
+
+.employee-row.expanded {
+  background: #f0f9ff;
+}
+
+.work-log-row td {
+  background: #f8fafc;
+  border-bottom: 2px solid #e5e7eb;
+  padding: 0.6rem 1.1rem 0.75rem 2rem !important;
+}
+
+.work-log-loading,
+.work-log-empty {
+  font-size: 0.82rem;
+  color: #9ca3af;
+}
+
+.work-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.work-log-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.2rem;
+}
+
+.work-log-ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.work-log-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.12s;
+  font-size: 0.85rem;
+}
+
+.work-log-item:hover {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.work-log-position {
+  font-weight: 600;
+  min-width: 80px;
+}
+
+.work-log-date {
+  color: #6b7280;
+  font-size: 0.82rem;
+}
+
 /* ── Assign panel ── */
 .assign-panel {
   background: #fff;
@@ -281,18 +369,53 @@ body {
   box-shadow: 0 2px 10px rgba(0,0,0,0.07);
 }
 
+.assign-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
 .assign-panel-title {
   font-size: 0.8rem;
   font-weight: 700;
   color: #6b7280;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  margin-bottom: 0.75rem;
+}
+
+.assign-select-controls {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.btn-select-toggle {
+  background: none;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #6b7280;
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.btn-select-toggle:hover {
+  background: #f3f4f6;
+  color: #374151;
 }
 
 .assign-empty {
   font-size: 0.875rem;
   color: #9ca3af;
+}
+
+.assign-checkbox {
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  accent-color: #3b82f6;
 }
 
 .assign-row {
@@ -328,10 +451,31 @@ body {
   border-radius: 5px;
   border: none;
   cursor: pointer;
+  transition: background 0.12s, opacity 0.12s;
 }
 
-.btn-assign:hover {
+.btn-assign:hover:not(:disabled) {
   background: #bbf7d0;
+}
+
+.btn-assign:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btn-add-all {
+  background: #3b82f6;
+  color: #fff;
+}
+
+.btn-add-all:hover:not(:disabled) {
+  background: #2563eb;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.35);
+}
+
+.btn-add-all:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* ── Header ── */
@@ -345,10 +489,17 @@ body {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
-.app-header h1 {
+.app-title {
   font-size: 1.4rem;
   font-weight: 600;
   letter-spacing: 0.5px;
+  color: #ffffff;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.app-title:hover {
+  color: #93c5fd;
 }
 
 /* ── Main content ── */

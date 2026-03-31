@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { Routes, Route, useParams, useNavigate, NavLink } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { Routes, Route, useParams, useNavigate, useLocation, NavLink } from 'react-router-dom'
 
 const API_EMPLOYEES = '/api/employees'
 const API_ROSTER = '/api/roster'
@@ -137,7 +137,7 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
-        <span className="sidebar-title">Roster Dates</span>
+        <NavLink to="/" className="sidebar-title">Roster Dates</NavLink>
       </div>
 
       <div className="sidebar-add">
@@ -404,6 +404,46 @@ function StatusBadge({ status }) {
   )
 }
 
+// ── Work Log Expanded Row ─────────────────────────────────────────────────────
+
+function WorkLogRow({ eid }) {
+  const [logs, setLogs] = useState(null)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    fetch(`${API_EMPLOYEES}/${eid}/work_log`)
+      .then(r => r.json())
+      .then(setLogs)
+      .catch(() => setLogs([]))
+  }, [eid])
+
+  return (
+    <tr className="work-log-row">
+      <td colSpan={3}>
+        {logs === null && <span className="work-log-loading">Loading…</span>}
+        {logs !== null && logs.length === 0 && <span className="work-log-empty">No work history found.</span>}
+        {logs !== null && logs.length > 0 && (
+          <div className="work-log-list">
+            <span className="work-log-label">Recent work</span>
+            <ul className="work-log-ul">
+              {logs.map(log => (
+                <li
+                  key={log.date_worked}
+                  className="work-log-item"
+                  onClick={() => navigate(`/${log.date_worked}`, { state: { highlightEid: eid } })}
+                >
+                  <span className="work-log-position">{log.position.charAt(0).toUpperCase() + log.position.slice(1)}</span>
+                  <span className="work-log-date">{formatDateDisplay(log.date_worked)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </td>
+    </tr>
+  )
+}
+
 // ── Employee List Page (/) ────────────────────────────────────────────────────
 
 function EmployeeListPage() {
@@ -413,6 +453,7 @@ function EmployeeListPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
   const [editingEid, setEditingEid] = useState(null)
+  const [expandedEid, setExpandedEid] = useState(null)
 
   useEffect(() => { fetchEmployees() }, [])
 
@@ -493,16 +534,24 @@ function EmployeeListPage() {
                       onCancel={() => setEditingEid(null)}
                     />
                   ) : (
-                    <tr key={emp.eid}>
-                      <td>{emp.eid}</td>
-                      <td>{emp.name}</td>
-                      <td>
-                        <div className="row-actions">
-                          <button className="btn btn-icon btn-edit" title="Edit" onClick={() => { setEditingEid(emp.eid); setShowAddForm(false) }}>✏</button>
-                          <button className="btn btn-icon btn-delete" title="Delete" onClick={() => handleDelete(emp.eid, emp.name)}>🗑</button>
-                        </div>
-                      </td>
-                    </tr>
+                    <>
+                      <tr
+                        key={emp.eid}
+                        className={`employee-row${expandedEid === emp.eid ? ' expanded' : ''}`}
+                        onClick={() => setExpandedEid(prev => prev === emp.eid ? null : emp.eid)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <td>{emp.eid}</td>
+                        <td>{emp.name}</td>
+                        <td onClick={e => e.stopPropagation()}>
+                          <div className="row-actions">
+                            <button className="btn btn-icon btn-edit" title="Edit" onClick={() => { setEditingEid(emp.eid); setShowAddForm(false); setExpandedEid(null) }}>✏</button>
+                            <button className="btn btn-icon btn-delete" title="Delete" onClick={() => handleDelete(emp.eid, emp.name)}>🗑</button>
+                          </div>
+                        </td>
+                      </tr>
+                      {expandedEid === emp.eid && <WorkLogRow key={`log-${emp.eid}`} eid={emp.eid} />}
+                    </>
                   )
                 )}
               </tbody>
@@ -519,6 +568,7 @@ function EmployeeListPage() {
 function RosterPage() {
   const { date } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const [employees, setEmployees] = useState([])
   const [available, setAvailable] = useState([])
   const [positions, setPositions] = useState([])
@@ -528,7 +578,10 @@ function RosterPage() {
   const [positionFilter, setPositionFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [showAssignPanel, setShowAssignPanel] = useState(false)
+  const [checkedEids, setCheckedEids] = useState(new Set())
   const [editingEid, setEditingEid] = useState(null)
+  const [blinkEid, setBlinkEid] = useState(null)
+  const rowRefs = useRef({})
 
   useEffect(() => {
     if (!isValidDateParam(date)) { navigate('/', { replace: true }); return }
@@ -540,6 +593,17 @@ function RosterPage() {
       setSelectedPid(prev => ({ ...defaults, ...prev }))
     }).catch(() => {})
   }, [date])
+
+  // Blink the highlighted row after roster loads
+  useEffect(() => {
+    const eid = location.state?.highlightEid
+    if (!eid || loading) return
+    setBlinkEid(eid)
+    const el = rowRefs.current[eid]
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const timer = setTimeout(() => setBlinkEid(null), 1500)
+    return () => clearTimeout(timer)
+  }, [loading, location.state])
 
   async function fetchRoster() {
     setLoading(true)
@@ -577,6 +641,31 @@ function RosterPage() {
     }
   }
 
+  async function handleAddAll() {
+    const eidsToAdd = [...checkedEids]
+    const added = []
+    for (const eid of eidsToAdd) {
+      const pid = selectedPid[eid] ?? positions[0]?.pid
+      if (!pid) continue
+      try {
+        const res = await fetch(API_WORK_DATES, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eid, pid: Number(pid), date_worked: date }),
+        })
+        if (res.ok) {
+          const assigned = await res.json()
+          added.push({ assigned, eid })
+        }
+      } catch {}
+    }
+    if (added.length > 0) {
+      setEmployees(prev => [...prev, ...added.map(r => ({ ...r.assigned, status: null }))])
+      setAvailable(prev => prev.filter(e => !added.find(r => r.eid === e.eid)))
+    }
+    setCheckedEids(new Set())
+  }
+
   async function handleRemove(eid, name) {
     if (!window.confirm(`Remove "${name}" from this date's roster?`)) return
     try {
@@ -612,18 +701,45 @@ function RosterPage() {
           <button className={`btn btn-filter ${positionFilter === 'worker' ? 'active' : ''}`} onClick={() => setPositionFilter('worker')}>Workers</button>
         </div>
         <input className="search-input" type="text" placeholder="Search by name or EID…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-        <button className="btn btn-add" onClick={() => setShowAssignPanel(p => !p)}>
+        {showAssignPanel && (
+          <button
+            className="btn btn-add-all"
+            onClick={handleAddAll}
+            disabled={checkedEids.size === 0}
+          >
+            Add All{checkedEids.size > 0 ? ` (${checkedEids.size})` : ''}
+          </button>
+        )}
+        <button className="btn btn-add" onClick={() => { setShowAssignPanel(p => !p); setCheckedEids(new Set()) }}>
           {showAssignPanel ? '✕ Close' : '+ Add to Roster'}
         </button>
       </div>
 
       {showAssignPanel && (
         <div className="assign-panel">
-          <div className="assign-panel-title">Available Employees</div>
+          <div className="assign-panel-header">
+            <div className="assign-panel-title">Available Employees</div>
+            {available.length > 0 && (
+              <div className="assign-select-controls">
+                <button className="btn-select-toggle" onClick={() => setCheckedEids(new Set(available.map(e => e.eid)))}>Select All</button>
+                <button className="btn-select-toggle" onClick={() => setCheckedEids(new Set())}>Deselect All</button>
+              </div>
+            )}
+          </div>
           {available.length === 0
             ? <p className="assign-empty">All employees are assigned to this date.</p>
             : available.map(emp => (
               <div key={emp.eid} className="assign-row">
+                <input
+                  type="checkbox"
+                  className="assign-checkbox"
+                  checked={checkedEids.has(emp.eid)}
+                  onChange={e => setCheckedEids(prev => {
+                    const next = new Set(prev)
+                    e.target.checked ? next.add(emp.eid) : next.delete(emp.eid)
+                    return next
+                  })}
+                />
                 <span className="assign-name">{emp.name}</span>
                 <span className="assign-eid">{emp.eid}</span>
                 <select
@@ -633,7 +749,11 @@ function RosterPage() {
                 >
                   {positions.map(p => <option key={p.pid} value={p.pid}>{p.position.charAt(0).toUpperCase() + p.position.slice(1)}</option>)}
                 </select>
-                <button className="btn btn-assign" onClick={() => handleAssign(emp.eid)}>+ Add</button>
+                <button
+                  className="btn btn-assign"
+                  onClick={() => handleAssign(emp.eid)}
+                  disabled={checkedEids.size > 0}
+                >+ Add</button>
               </div>
             ))
           }
@@ -674,7 +794,11 @@ function RosterPage() {
                       onCancel={() => setEditingEid(null)}
                     />
                   ) : (
-                    <tr key={emp.eid}>
+                    <tr
+                      key={emp.eid}
+                      ref={el => rowRefs.current[emp.eid] = el}
+                      className={blinkEid === emp.eid ? 'row-blink' : ''}
+                    >
                       <td>{emp.eid}</td>
                       <td>{emp.name}</td>
                       <td><PositionBadge position={emp.position} /></td>
@@ -703,7 +827,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1 className="app-title">Employee Dashboard</h1>
+        <NavLink to="/" className="app-title">Employee Dashboard</NavLink>
       </header>
       <div className="app-body">
         <Sidebar />
