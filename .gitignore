@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage/
+
+# Production
+build/
+dist/
+
+# Env secrets
+.env
+.env.local
+
+# Misc
+.DS_Store
+__pycache__/
