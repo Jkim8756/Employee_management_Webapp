@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from typing import Optional, List
 
 import models
@@ -40,7 +41,11 @@ def list_employees(
 
 @app.post("/employees", response_model=schemas.EmployeeOut, status_code=201)
 def create_employee(employee: schemas.EmployeeCreate, db: Session = Depends(get_db)):
-    return crud.create_employee(db, employee)
+    try:
+        return crud.create_employee(db, employee)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="An employee with this email already exists")
 
 
 @app.get("/employees/{employee_id}", response_model=schemas.EmployeeOut)

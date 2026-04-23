@@ -5,13 +5,20 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
-backend/employees.db
+
+# Database
+*.db
+*.sqlite
 
 # Node
 node_modules/
 frontend/dist/
 frontend/.vite/
+package-lock.json
 
 # Env
 .env
 .env.local
+
+# Test & build cache
+.pytest_cache/
